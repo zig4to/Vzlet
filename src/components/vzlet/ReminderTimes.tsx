@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { IconPlus } from "@/components/ui/icons";
+import { IconCheck, IconPlus } from "@/components/ui/icons";
 import { enablePush, getPushState, PUSH_TEXT, type PushState, localTimeToIso } from "@/lib/push";
 import clsx from "@/lib/utils/clsx";
 
@@ -60,13 +60,14 @@ export default function ReminderTimes({
               aria-pressed={on}
               onClick={() => toggle(t)}
               className={clsx(
-                "rounded-full border px-3 py-1 text-sm font-medium tabular-nums transition-colors",
+                "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium tabular-nums transition-colors",
                 on
                   ? "border-blue-600 bg-blue-600 text-white"
                   : "border-gray-300 text-gray-700 hover:border-blue-500 dark:border-gray-700 dark:text-gray-200",
                 past && "cursor-not-allowed opacity-40"
               )}
             >
+              {on && <IconCheck className="h-3.5 w-3.5" />}
               {t.replace(/^0/, "")}
             </button>
           );
