@@ -136,8 +136,8 @@ bere `ANTHROPIC_API_KEY` iz env — NE uvažaj v `"use client"` datoteke).
 `difficulty.ts` (`rateTaskDifficulty`) kliče `claude-haiku-4-5`, a je klic
 v `addVzletTaskAction` **trenutno zakomentiran** (AI ocena izklopljena).
 Težavnost uporabnik vnese ročno in neobvezno: polje 1–10 v "Cilji za jutri"
-(`VzletPlanDialog`, 3. argument `addVzletTaskAction`) ali kasneje prek
-menijske postavke "Oceni težavnost" (`setVzletTaskDifficultyAction`).
+(`VzletPlanDialog`, 3. argument `addVzletTaskAction`; polje je **trenutno
+skrito**, `SHOW_DIFFICULTY = false`) ali kasneje prek menijske postavke "Oceni težavnost" (`setVzletTaskDifficultyAction`).
 Manjkajoča ocena (`null`) šteje 0. Za ponovni vklop odkomentiraj import in
 klic v `addVzletTaskAction` (ob napaki vrne `null`, dodajanja ne prekine).
 

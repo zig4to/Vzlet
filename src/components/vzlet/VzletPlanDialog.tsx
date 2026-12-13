@@ -10,6 +10,10 @@ import clsx from "@/lib/utils/clsx";
 import ReminderTimes, { timesToIso } from "@/components/vzlet/ReminderTimes";
 import { enablePush, getPushState } from "@/lib/push";
 
+// Polje za težavnost ob vnosu je začasno skrito; oceno še vedno nastaviš v
+// meniju opravila ("Oceni težavnost"). Za ponovni prikaz nastavi na true.
+const SHOW_DIFFICULTY = false;
+
 type VzletPlanDialogProps = {
   open: boolean;
   onClose: () => void;
@@ -160,7 +164,7 @@ export default function VzletPlanDialog({
             onChange={(e) => setValue(e.target.value)}
             className={clsx(mode === "tomorrow" && "basis-full sm:basis-auto")}
           />
-          {mode === "tomorrow" && (
+          {SHOW_DIFFICULTY && mode === "tomorrow" && (
             <Input
               type="number"
               inputMode="numeric"
