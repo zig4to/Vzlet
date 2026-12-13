@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import ReminderTimes, { defaultTimes, timesToIso } from "@/components/vzlet/ReminderTimes";
+import ReminderTimes, { timesToIso } from "@/components/vzlet/ReminderTimes";
 import {
   addVzletRemindersAction,
   clearVzletRemindersAction,
@@ -35,7 +35,7 @@ export default function VzletReminderDialog({
   useEffect(() => {
     if (!task) return;
     /* eslint-disable react-hooks/set-state-in-effect */
-    setTimes(defaultTimes(date));
+    setTimes([]);
     setExisting([]);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */

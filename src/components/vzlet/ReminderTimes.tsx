@@ -13,10 +13,6 @@ export const PRESET_TIMES = ["06:00", "12:00", "16:00"];
 export const isFuture = (date: string, hhmm: string) =>
   new Date(localTimeToIso(date, hhmm)).getTime() > Date.now();
 
-/** Privzeto izbrane ure: prednastavljene, ki še niso mimo. */
-export const defaultTimes = (date: string) =>
-  PRESET_TIMES.filter((t) => isFuture(date, t));
-
 /**
  * Izbira ur opomnika za dan `date`: prednastavljene 6:00, 12:00, 16:00 +
  * poljubne ure. Pretekle ure so onemogočene. Pod izbiro stanje obvestil na

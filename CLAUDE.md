@@ -151,7 +151,7 @@ deploy prek MCP, `verify_jwt: false`, idempotentna), ki jo **pg_cron** job
 `vzlet-reminders` kliče vsako minuto prek `pg_net`. Opravljenih opravil ne
 opomni. VAPID: javni ključ v `src/lib/push.ts` in v funkciji, zasebni je
 skrivnost `VZLET_VAPID_PRIVATE_KEY` (Supabase → Edge Functions → Secrets).
-UI: "Dodaj opomnik" v `VzletPlanDialog` (jutri, privzeto 6/12/16 + poljubna
+UI: "Dodaj opomnik" v `VzletPlanDialog` (jutri, ponujene 6/12/16, privzeto nobena izbrana, + poljubna
 ura, `ReminderTimes`) in v meniju opravila (`VzletReminderDialog`); vklop/test
 v Nastavitvah (`PushSettings`). `supabase/functions/` je izključen iz tsconfig
 in eslint (Deno).

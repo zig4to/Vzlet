@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { IconPlus, IconTrash } from "@/components/ui/icons";
 import type { VzletTask } from "@/lib/types/database.types";
 import clsx from "@/lib/utils/clsx";
-import ReminderTimes, { defaultTimes, timesToIso } from "@/components/vzlet/ReminderTimes";
+import ReminderTimes, { timesToIso } from "@/components/vzlet/ReminderTimes";
 import { enablePush, getPushState } from "@/lib/push";
 
 type VzletPlanDialogProps = {
@@ -188,7 +188,7 @@ export default function VzletPlanDialog({
                   const on = e.target.checked;
                   setRemind(on);
                   if (!on) return;
-                  setTimes(defaultTimes(forDate));
+                  setTimes([]);
                   // Ob kliku (uporabnikova gesta) takoj vprašaj za dovoljenje.
                   getPushState().then((st) => {
                     if (st === "izklopljeno") enablePush().catch(() => {});
