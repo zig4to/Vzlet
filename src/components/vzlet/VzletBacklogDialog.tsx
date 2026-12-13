@@ -12,7 +12,7 @@ import type {
 import clsx from "@/lib/utils/clsx";
 
 type ListKind = "general" | "routine";
-type When = "today" | "tomorrow";
+type When = "today" | "tomorrow" | "week";
 type Result = Promise<{ error?: string }>;
 
 type VzletBacklogDialogProps = {
@@ -42,7 +42,7 @@ function formatDate(s: string): string {
  * prestavitvi se odstranijo) in rutinskim seznamom (opravila z rokom
  * veljavnosti — med naloge se dodajajo sama, glej `generateRoutineTasks`;
  * tu jih je mogoče le izbrisati). Klik na opravilo
- * razpre mini meni pod njim (Danes / Jutri / Izbriši) — namesto plavajočega
+ * razpre mini meni pod njim (Danes / Jutri / En teden / Izbriši) — namesto plavajočega
  * menija, ker ga `Modal` (`overflow-hidden`) ob spodnjem robu odreže.
  */
 export default function VzletBacklogDialog({
@@ -207,6 +207,15 @@ export default function VzletBacklogDialog({
                                 onClick={() => move(item.id, "tomorrow")}
                               >
                                 Jutri
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={pending}
+                                title="Tedenska naloga: 7 dni časa, +5 točk v roku, -25 po roku"
+                                onClick={() => move(item.id, "week")}
+                              >
+                                En teden
                               </Button>
                             </>
                           )}

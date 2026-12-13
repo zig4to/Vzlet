@@ -9,6 +9,7 @@ import type {
   VzletSharedTask,
   VzletSharer,
   VzletTask,
+  VzletWeekly,
 } from "@/lib/types/database.types";
 
 type TypedSupabaseClient = SupabaseClient<Database>;
@@ -84,6 +85,31 @@ export async function getPenaltyPool(
  * Uporabnikov splošni seznam opravil (brez datuma). Ob napaki (npr. še ne
  * pognana migracija 0010) vrne prazen seznam, da stran Misije ne pade.
  */
+/**
+ * Tedenske naloge za prikaz: odprte + opravljene zadnjih nekaj dni (klient
+ * pokaže opravljene le na dan opravljanja, po lokalnem datumu).
+ */
+export async function getVzletWeekly(
+  supabase: TypedSupabaseClient
+): Promise<VzletWeekly[]> {
+  const since = new Date(Date.now() - 2 * 86400_000).toISOString().slice(0, 10);
+  const user = await getAuthUser(supabase);
+  if (!user) return [];
+  const { data, error } = await supabase
+    .from("pisi_vzlet_weekly")
+    .select("*")
+    .eq("user_id", user.id)
+    .or(`status.eq.open,and(status.eq.done,done_on.gte.${since})`)
+    .order("due_date", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Branje tedenskih nalog ni uspelo:", error);
+    return [];
+  }
+  return data ?? [];
+}
+
 export async function getVzletBacklog(
   supabase: TypedSupabaseClient
 ): Promise<VzletBacklogItem[]> {

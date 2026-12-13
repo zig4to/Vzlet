@@ -60,7 +60,9 @@ isti dialog s preklopom Splošni/Rutinski, dodajanje v `VzletRoutineDialog`;
 kopije se ustvarijo same za danes+jutri v `generateRoutineTasks` (ob
 `settleVzletAction` in `addRoutineAction`; `pisi_vzlet_tasks.routine_id` +
 `generated_until`, migracija `0012`); potekle rutine skrije klient po
-lokalnem datumu). RLS povsod `user_id = auth.uid()` + dodatne
+lokalnem datumu), `pisi_vzlet_weekly` (tedenske naloge, migracija `0014`:
+s splošnega seznama "En teden" → `due_date` = danes + 7, razdelek "Tedenske
+naloge" na Misijah z odštevanjem dni; glej točkovanje). RLS povsod `user_id = auth.uid()` + dodatne
 "shared"-police za branje podatkov uporabnikov, ki imajo v
 `pisi_vzlet_sharing.shared = true` (glej `0005_vzlet_sharing.sql` za naloge,
 `0007_vzlet_days_shared.sql` za dnevne točke) — police se v Postgresu
@@ -103,6 +105,13 @@ sinhronizacija kot poravnava preteklih dni):
   šele ob poravnavi (glej spodaj), nikoli živo med dnevom. Zamujen je lahko
   **samo dan z vsaj enim core opravilom** (`hasCore`); dan s samimi kasneje
   dodanimi nalogami obdrži svoje +1 bonuse in ne prinese kazni.
+
+- **Tedenske naloge** (`pisi_vzlet_weekly`) so ločene od dnevnega cilja (ne
+  vplivajo na `allDone`/-125): opravljena v roku **+5** na dan `done_on`,
+  pretečen rok **-25** na dan `due_date` + vrnitev na splošni seznam
+  (`status = 'expired'`, ob `settleVzletAction`). Točke prišteva
+  `weeklyPointsByDay` v sync in settle; za že dokončne dneve settle -25
+  prišteje neposredno vrstici. Odznačiti se da le na dan opravljanja.
 
 **Sprotna sinhronizacija** (`syncTodayPointsAction` v `src/actions/
 vzlet.ts`): `VzletBoard.tsx` ima `useEffect`, ki ob vsaki spremembi

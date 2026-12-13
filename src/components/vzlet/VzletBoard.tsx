@@ -7,6 +7,7 @@ import type {
   VzletDay,
   VzletRoutine,
   VzletTask,
+  VzletWeekly,
 } from "@/lib/types/database.types";
 import {
   addBacklogAction,
@@ -23,13 +24,19 @@ import {
   settleVzletAction,
   syncTodayPointsAction,
   toggleVzletTaskAction,
+  moveBacklogToWeeklyAction,
+  toggleWeeklyAction,
+  weeklyToBacklogAction,
+  deleteWeeklyAction,
 } from "@/actions/vzlet";
+import WeeklyCard from "@/components/vzlet/WeeklyCard";
 import { celebrationMessage, pluralOpravki } from "@/lib/vzlet/messages";
 import {
   currentStreak,
   effectiveTaskPoints,
   isLaterTask,
   potentialToday,
+  WEEKLY_DONE_POINTS,
 } from "@/lib/vzlet/score";
 import Button from "@/components/ui/Button";
 import Menu, { MenuItem } from "@/components/ui/Menu";
@@ -261,12 +268,15 @@ export default function VzletBoard({
   days,
   backlog: initialBacklog,
   routines: initialRoutines,
+  weekly: initialWeekly,
 }: {
   tasks: VzletTask[];
   days: VzletDay[];
   backlog: VzletBacklogItem[];
   routines: VzletRoutine[];
+  weekly: VzletWeekly[];
 }) {
+  const [weekly, setWeekly] = useState<VzletWeekly[]>(initialWeekly);
   const [tasks, setTasks] = useState<VzletTask[]>(initialTasks);
   const [backlog, setBacklog] = useState<VzletBacklogItem[]>(initialBacklog);
   const [routines, setRoutines] = useState<VzletRoutine[]>(initialRoutines);
@@ -309,6 +319,11 @@ export default function VzletBoard({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWeekly(initialWeekly);
+  }, [initialWeekly]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRoutines(initialRoutines);
   }, [initialRoutines]);
 
@@ -319,6 +334,29 @@ export default function VzletBoard({
   const tomorrowStr = localDateStr(tomorrow);
   // Potekle rutine (rok pred današnjim lokalnim datumom) skrijemo.
   const activeRoutines = routines.filter((r) => r.valid_until >= todayStr);
+  // Odprte tedenske naloge + danes opravljene (po lokalnem datumu).
+  const visibleWeekly = weekly.filter(
+    (w) => w.status === "open" || (w.status === "done" && w.done_on === todayStr)
+  );
+
+  const toggleWeekly = (w: VzletWeekly) => {
+    const next = w.status !== "done";
+    setWeekly((prev) =>
+      prev.map((x) =>
+        x.id === w.id
+          ? { ...x, status: next ? "done" : "open", done_on: next ? todayStr : null }
+          : x
+      )
+    );
+    startTransition(async () => {
+      const res = await toggleWeeklyAction(w.id, next, todayStr);
+      if (res.error) setToast({ id: ++toastSeq.current, text: res.error });
+    });
+    if (next) {
+      setToast({ id: ++toastSeq.current, text: `Tedenska naloga opravljena! +${WEEKLY_DONE_POINTS} točk` });
+      setBurst({ id: ++burstSeq.current, big: false });
+    }
+  };
 
   // Zaključi pretekle dneve (točke + kazni) in prenesi neopravljena na danes —
   // enkrat na prikaz.
@@ -614,6 +652,35 @@ export default function VzletBoard({
           </p>
         ) : null}
 
+        {/* tedenske naloge — ločeno od dnevnega cilja, z odštevanjem dni */}
+        {visibleWeekly.length > 0 && (
+          <div className="flex flex-shrink-0 flex-col gap-2 border-b border-gray-200 pb-4 dark:border-gray-800">
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+              Tedenske naloge
+            </h2>
+            <ul className="space-y-2">
+              {visibleWeekly.map((w) => (
+                <WeeklyCard
+                  key={w.id}
+                  item={w}
+                  todayStr={todayStr}
+                  onToggle={() => toggleWeekly(w)}
+                  onToBacklog={() => {
+                    setWeekly((prev) => prev.filter((x) => x.id !== w.id));
+                    startTransition(async () => {
+                      await weeklyToBacklogAction(w.id);
+                    });
+                  }}
+                  onDelete={() => {
+                    setWeekly((prev) => prev.filter((x) => x.id !== w.id));
+                    startTransition(() => deleteWeeklyAction(w.id));
+                  }}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* seznam ali prazno stanje */}
         {totalToday === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -738,7 +805,9 @@ export default function VzletBoard({
         routines={activeRoutines}
         onAdd={addBacklogAction}
         onMove={(id, when) =>
-          moveBacklogToDayAction(id, when === "today" ? todayStr : tomorrowStr)
+          when === "week"
+            ? moveBacklogToWeeklyAction(id, todayStr)
+            : moveBacklogToDayAction(id, when === "today" ? todayStr : tomorrowStr)
         }
         onDelete={(id) => {
           setBacklog((prev) => prev.filter((b) => b.id !== id));

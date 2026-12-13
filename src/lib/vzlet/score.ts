@@ -146,6 +146,45 @@ export function liveDayPoints(
   };
 }
 
+/** Tedenska naloga: opravljena v roku (na dan opravljanja). */
+export const WEEKLY_DONE_POINTS = 5;
+/** Tedenska naloga: rok potekel (na dan roka). */
+export const WEEKLY_EXPIRED_POINTS = -25;
+/** Rok tedenske naloge v dneh od dneva, ko je dodana. */
+export const WEEKLY_DAYS = 7;
+
+/** `YYYY-MM-DD` + n dni (koledarsko, brez časovnih pasov). */
+export function addDaysStr(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.toISOString().slice(0, 10);
+}
+
+/** Število dni od `from` do `to` (oba `YYYY-MM-DD`). */
+export function daysBetween(from: string, to: string): number {
+  const ms = (s: string) => {
+    const [y, m, d] = s.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(to) - ms(from)) / 86400_000);
+}
+
+/**
+ * Točke tedenskih nalog po dnevih: +5 na `done_on`, -25 na `due_date` za
+ * potekle (`expired`).
+ */
+export function weeklyPointsByDay(
+  rows: { status: string; done_on: string | null; due_date: string }[]
+): Map<string, number> {
+  const map = new Map<string, number>();
+  const add = (day: string, p: number) => map.set(day, (map.get(day) ?? 0) + p);
+  for (const r of rows) {
+    if (r.status === "done" && r.done_on) add(r.done_on, WEEKLY_DONE_POINTS);
+    if (r.status === "expired") add(r.due_date, WEEKLY_EXPIRED_POINTS);
+  }
+  return map;
+}
+
 /** Potencial današnjega dne, če dokončaš vse (`10 + vsota težavnosti`). */
 export function potentialToday(tasksTotal: number, difficultySum: number): number {
   return tasksTotal > 0 ? 10 + difficultySum : 0;

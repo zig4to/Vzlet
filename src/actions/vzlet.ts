@@ -9,9 +9,13 @@ import {
   getVzletSharers,
 } from "@/lib/data/vzlet";
 import {
+  addDaysStr,
   isLaterTask,
   isSameDayAdded,
   liveDayPoints,
+  WEEKLY_DAYS,
+  WEEKLY_EXPIRED_POINTS,
+  weeklyPointsByDay,
 } from "@/lib/vzlet/score";
 // AI ocena težavnosti je začasno izklopljena — težavnost uporabnik vnese
 // ročno (neobvezno) ob dodajanju ali kasneje prek "Oceni težavnost".
@@ -303,6 +307,28 @@ export async function settleVzletAction(
       .lt("day", todayStr),
   ]);
 
+  // Tedenske naloge s pretečenim rokom: -25 na dan roka, nazaj na splošni seznam.
+  const { data: overdue } = await supabase
+    .from("pisi_vzlet_weekly")
+    .update({ status: "expired" })
+    .eq("user_id", user.id)
+    .eq("status", "open")
+    .lt("due_date", todayStr)
+    .select("title, due_date");
+  if (overdue?.length) {
+    const base = await nextBacklogPosition(supabase);
+    await supabase.from("pisi_vzlet_backlog").insert(
+      overdue.map((w, i) => ({ title: w.title, position: base + i }))
+    );
+  }
+  // Točke tedenskih nalog po preteklih dneh (+5 opravljene, -25 potekle).
+  const { data: weeklyRows } = await supabase
+    .from("pisi_vzlet_weekly")
+    .select("status, done_on, due_date")
+    .eq("user_id", user.id)
+    .neq("status", "open");
+  const weeklyByDay = weeklyPointsByDay(weeklyRows ?? []);
+
   const byDay = new Map<string, NonNullable<typeof pastTasks>>();
   for (const t of pastTasks ?? []) {
     const arr = byDay.get(t.for_date) ?? [];
@@ -338,7 +364,7 @@ export async function settleVzletAction(
     // bila vsa opravljena. Dan s samimi dodatnimi nalogami obdrži svoje
     // bonus točke in ne prinese kazni.
     const missed = live.hasCore && !live.allDone;
-    const points = missed ? -125 : live.points;
+    const points = (missed ? -125 : live.points) + (weeklyByDay.get(day) ?? 0);
     rows.push({
       user_id: user.id,
       day,
@@ -356,6 +382,44 @@ export async function settleVzletAction(
     await supabase
       .from("pisi_vzlet_days")
       .upsert(rows, { onConflict: "user_id,day" });
+  }
+
+  // Pravkar potekle tedenske naloge na dnevih, ki zgoraj NISO bili na novo
+  // ocenjeni (že dokončni ali brez opravil): -25 prištej obstoječi vrstici.
+  const recomputed = new Set(rows.map((r) => r.day));
+  const penaltyByDay = new Map<string, number>();
+  for (const w of overdue ?? []) {
+    if (recomputed.has(w.due_date)) continue;
+    penaltyByDay.set(
+      w.due_date,
+      (penaltyByDay.get(w.due_date) ?? 0) + WEEKLY_EXPIRED_POINTS
+    );
+  }
+  for (const [day, delta] of penaltyByDay) {
+    const { data: row } = await supabase
+      .from("pisi_vzlet_days")
+      .select("points")
+      .eq("user_id", user.id)
+      .eq("day", day)
+      .maybeSingle();
+    if (row) {
+      await supabase
+        .from("pisi_vzlet_days")
+        .update({ points: row.points + delta })
+        .eq("user_id", user.id)
+        .eq("day", day);
+    } else {
+      await supabase.from("pisi_vzlet_days").insert({
+        user_id: user.id,
+        day,
+        points: delta,
+        tasks_total: 0,
+        tasks_done: 0,
+        all_done: false,
+        tasks_snapshot: [],
+        settled_at: settledAt,
+      });
+    }
   }
 
   // Kazenska opravila za zamujene dneve.
@@ -427,7 +491,16 @@ export async function syncTodayPointsAction(todayStr: string): Promise<void> {
     .eq("user_id", user.id)
     .eq("for_date", todayStr);
 
-  if (!todayTasks || todayTasks.length === 0) {
+  // Danes opravljene tedenske naloge (+5 vsaka).
+  const { data: weeklyToday } = await supabase
+    .from("pisi_vzlet_weekly")
+    .select("status, done_on, due_date")
+    .eq("user_id", user.id)
+    .eq("status", "done")
+    .eq("done_on", todayStr);
+  const weeklyPoints = weeklyPointsByDay(weeklyToday ?? []).get(todayStr) ?? 0;
+
+  if ((!todayTasks || todayTasks.length === 0) && weeklyPoints === 0) {
     await supabase
       .from("pisi_vzlet_days")
       .delete()
@@ -437,21 +510,92 @@ export async function syncTodayPointsAction(todayStr: string): Promise<void> {
     return;
   }
 
-  const live = liveDayPoints(todayTasks);
+  const live = liveDayPoints(todayTasks ?? []);
 
   await supabase.from("pisi_vzlet_days").upsert(
     {
       user_id: user.id,
       day: todayStr,
-      points: live.points,
+      points: live.points + weeklyPoints,
       tasks_total: live.tasksTotal,
       tasks_done: live.tasksDone,
       all_done: live.allDone,
-      tasks_snapshot: buildSnapshot(todayTasks),
+      tasks_snapshot: buildSnapshot(todayTasks ?? []),
     },
     { onConflict: "user_id,day" }
   );
 
+  revalidatePath("/", "layout");
+}
+
+// ===== Tedenske naloge =====
+
+/** S splošnega seznama med tedenske naloge (rok čez 7 dni). */
+export async function moveBacklogToWeeklyAction(
+  id: string,
+  todayStr: string
+): Promise<VzletFormState> {
+  if (!DATE_RE.test(todayStr)) return { error: "Neveljaven datum." };
+  const supabase = await createClient();
+  const { data: item } = await supabase
+    .from("pisi_vzlet_backlog")
+    .select("title")
+    .eq("id", id)
+    .maybeSingle();
+  if (!item) return { error: "Opravila ni več na seznamu." };
+
+  const { error } = await supabase.from("pisi_vzlet_weekly").insert({
+    title: item.title,
+    due_date: addDaysStr(todayStr, WEEKLY_DAYS),
+  });
+  if (error) return { error: "Napaka pri dodajanju: " + error.message };
+
+  await supabase.from("pisi_vzlet_backlog").delete().eq("id", id);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Odkljukaj / odznači tedensko nalogo (točke prišteje syncTodayPointsAction). */
+export async function toggleWeeklyAction(
+  id: string,
+  done: boolean,
+  todayStr: string
+): Promise<VzletFormState> {
+  if (!DATE_RE.test(todayStr)) return { error: "Neveljaven datum." };
+  const supabase = await createClient();
+  const q = supabase
+    .from("pisi_vzlet_weekly")
+    .update(done ? { status: "done", done_on: todayStr } : { status: "open", done_on: null })
+    .eq("id", id);
+  // Odznačiti je mogoče le na dan opravljanja (pretekli dnevi so že poravnani).
+  const { error } = done
+    ? await q.eq("status", "open").gte("due_date", todayStr)
+    : await q.eq("status", "done").eq("done_on", todayStr);
+  if (error) return { error: error.message };
+  await syncTodayPointsAction(todayStr);
+  return {};
+}
+
+/** Tedensko nalogo vrne na splošni seznam (brez kazni). */
+export async function weeklyToBacklogAction(id: string): Promise<VzletFormState> {
+  const supabase = await createClient();
+  const { data: w } = await supabase
+    .from("pisi_vzlet_weekly")
+    .select("title")
+    .eq("id", id)
+    .eq("status", "open")
+    .maybeSingle();
+  if (!w) return { error: "Naloge ni več." };
+  const res = await addBacklogAction(w.title);
+  if (res.error) return res;
+  await supabase.from("pisi_vzlet_weekly").delete().eq("id", id);
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function deleteWeeklyAction(id: string): Promise<void> {
+  const supabase = await createClient();
+  await supabase.from("pisi_vzlet_weekly").delete().eq("id", id).eq("status", "open");
   revalidatePath("/", "layout");
 }
 
