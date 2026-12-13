@@ -9,12 +9,12 @@ const FIRST_HOUR = 6;
 const LAST_HOUR = 22;
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Ure v mreži: polne (in po želji pol) od 6:00 do 22:00. */
-function gridTimes(halfHours: boolean) {
+/** Ure v mreži od 6:00 do 22:00: polne, po želji še :30 in/ali :15/:45. */
+function gridTimes(halfHours: boolean, quarters: boolean) {
+  const mins = [0, ...(quarters ? [15] : []), ...(halfHours ? [30] : []), ...(quarters ? [45] : [])];
   const out: string[] = [];
   for (let h = FIRST_HOUR; h <= LAST_HOUR; h++) {
-    out.push(`${pad(h)}:00`);
-    if (halfHours && h < LAST_HOUR) out.push(`${pad(h)}:30`);
+    for (const m of mins) if (h < LAST_HOUR || m === 0) out.push(`${pad(h)}:${pad(m)}`);
   }
   return out;
 }
@@ -38,6 +38,7 @@ export default function ReminderTimes({
   onChange: (v: string[]) => void;
 }) {
   const [half, setHalf] = useState(false);
+  const [quarter, setQuarter] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
 
@@ -47,7 +48,7 @@ export default function ReminderTimes({
   }, []);
 
   // Izbrane pol ure ostanejo vidne, tudi če stikalo izklopiš.
-  const times = [...new Set([...gridTimes(half), ...value])]
+  const times = [...new Set([...gridTimes(half, quarter), ...value])]
     .sort()
     .filter((t) => isFuture(date, t));
   const toggle = (t: string) =>
@@ -55,15 +56,27 @@ export default function ReminderTimes({
 
   return (
     <div className="space-y-2">
-      <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-        <input
-          type="checkbox"
-          checked={half}
-          onChange={(e) => setHalf(e.target.checked)}
-          className="h-3.5 w-3.5 accent-blue-600"
-        />
-        Prikaži tudi pol ure
-      </label>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {(
+          [
+            ["Prikaži tudi pol ure", half, setHalf],
+            ["Prikaži tudi 15 minut", quarter, setQuarter],
+          ] as const
+        ).map(([label, checked, set]) => (
+          <label
+            key={label}
+            className="flex cursor-pointer items-center gap-2 text-xs text-gray-600 dark:text-gray-400"
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => set(e.target.checked)}
+              className="h-3.5 w-3.5 accent-blue-600"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
       {times.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Za danes ni več prostih ur (do 22:00).
