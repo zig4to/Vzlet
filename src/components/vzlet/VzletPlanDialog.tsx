@@ -138,6 +138,7 @@ export default function VzletPlanDialog({
         ) : null}
 
         <form
+          id="vzlet-plan-form"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -145,8 +146,8 @@ export default function VzletPlanDialog({
           className="space-y-2"
         >
         <div
-          // Na telefonu je vnos besedila v svoji vrstici, pod njim težavnost
-          // in gumb; od `sm` naprej vse v eni vrstici.
+          // Na telefonu je vnos besedila v svoji vrstici, pod njim težavnost;
+          // od `sm` naprej oboje v eni vrstici. Gumb Dodaj je spodaj desno.
           className={clsx(
             "flex gap-2",
             mode === "tomorrow" && "flex-wrap sm:flex-nowrap"
@@ -174,10 +175,6 @@ export default function VzletPlanDialog({
               className="min-w-0 flex-1 sm:w-36 sm:flex-none"
             />
           )}
-          <Button type="submit" disabled={pending} className="flex-shrink-0">
-            <IconPlus />
-            {pending ? "Dodajam …" : "Dodaj"}
-          </Button>
         </div>
           {mode === "tomorrow" && (
             <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -207,9 +204,14 @@ export default function VzletPlanDialog({
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Zapri
+          </Button>
+          {/* zunaj <form>, a povezan z njim prek form= (Enter v polju še vedno doda) */}
+          <Button type="submit" form="vzlet-plan-form" disabled={pending}>
+            <IconPlus />
+            {pending ? "Dodajam …" : "Dodaj"}
           </Button>
         </div>
       </div>
