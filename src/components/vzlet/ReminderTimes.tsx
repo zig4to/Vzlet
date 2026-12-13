@@ -76,7 +76,7 @@ export default function ReminderTimes({
           );
         })}
       </div>
-      <div className="flex gap-2">
+      <div className="flex max-w-xs gap-2">
         <Input
           type="time"
           value={custom}
@@ -88,11 +88,12 @@ export default function ReminderTimes({
               addCustom();
             }
           }}
-          className="w-32 flex-none"
+          className="min-w-0 flex-1"
         />
         <Button
           type="button"
           variant="secondary"
+          className="flex-shrink-0"
           onClick={addCustom}
           disabled={!custom || !isFuture(date, custom)}
         >
