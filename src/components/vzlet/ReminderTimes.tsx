@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { IconCheck } from "@/components/ui/icons";
+import Button from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { IconCheck, IconPlus } from "@/components/ui/icons";
 import { enablePush, getPushState, PUSH_TEXT, type PushState, localTimeToIso } from "@/lib/push";
 import clsx from "@/lib/utils/clsx";
 
@@ -39,6 +41,7 @@ export default function ReminderTimes({
 }) {
   const [half, setHalf] = useState(false);
   const [quarter, setQuarter] = useState(false);
+  const [custom, setCustom] = useState("");
   const [push, setPush] = useState<PushState | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
 
@@ -53,6 +56,14 @@ export default function ReminderTimes({
     .filter((t) => isFuture(date, t));
   const toggle = (t: string) =>
     onChange(value.includes(t) ? value.filter((x) => x !== t) : [...value, t].sort());
+
+  // Točna ura: doda se med izbrane (in se pokaže v mreži).
+  const customOk = /^\d{2}:\d{2}$/.test(custom) && isFuture(date, custom);
+  const addCustom = () => {
+    if (!customOk) return;
+    if (!value.includes(custom)) onChange([...value, custom].sort());
+    setCustom("");
+  };
 
   return (
     <div className="space-y-2">
@@ -105,6 +116,32 @@ export default function ReminderTimes({
           })}
         </div>
       )}
+      <div className="flex max-w-xs items-center gap-2">
+        <Input
+          type="time"
+          value={custom}
+          aria-label="Točna ura"
+          title="Točna ura"
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addCustom();
+            }
+          }}
+          className="min-w-0 flex-1"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          className="flex-shrink-0"
+          onClick={addCustom}
+          disabled={!customOk}
+        >
+          <IconPlus />
+          Ura
+        </Button>
+      </div>
       {push && push !== "vklopljeno" && (
         <div className="rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
           <p>{PUSH_TEXT[push]}</p>
