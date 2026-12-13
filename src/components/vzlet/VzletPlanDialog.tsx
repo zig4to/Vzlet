@@ -7,15 +7,20 @@ import { Input } from "@/components/ui/Input";
 import { IconPlus, IconTrash } from "@/components/ui/icons";
 import type { VzletTask } from "@/lib/types/database.types";
 import clsx from "@/lib/utils/clsx";
+import ReminderTimes, { defaultTimes, timesToIso } from "@/components/vzlet/ReminderTimes";
+import { enablePush, getPushState } from "@/lib/push";
 
 type VzletPlanDialogProps = {
   open: boolean;
   onClose: () => void;
   mode: "today" | "tomorrow";
+  /** Dan, za katerega se dodaja (YYYY-MM-DD) — za ure opomnikov. */
+  forDate: string;
   tasks: VzletTask[];
   onAdd: (
     title: string,
-    difficulty: number | null
+    difficulty: number | null,
+    reminders: string[]
   ) => Promise<{ error?: string }>;
   onDelete: (id: string) => void;
 };
@@ -24,6 +29,7 @@ export default function VzletPlanDialog({
   open,
   onClose,
   mode,
+  forDate,
   tasks,
   onAdd,
   onDelete,
@@ -32,6 +38,8 @@ export default function VzletPlanDialog({
   // Neobvezna ročna ocena težavnosti (1–10) — samo za načrt za jutri, ker so
   // dodatne naloge vedno vredne 1 točko.
   const [difficulty, setDifficulty] = useState("");
+  const [remind, setRemind] = useState(false);
+  const [times, setTimes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -40,6 +48,7 @@ export default function VzletPlanDialog({
     /* eslint-disable react-hooks/set-state-in-effect */
     setValue("");
     setDifficulty("");
+    setRemind(false);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [open]);
@@ -59,14 +68,20 @@ export default function VzletPlanDialog({
       setError("Težavnost mora biti celo število med 1 in 10.");
       return;
     }
+    const reminders = remind ? timesToIso(forDate, times) : [];
+    if (remind && !reminders.length) {
+      setError("Izberi vsaj eno uro opomnika.");
+      return;
+    }
     startTransition(async () => {
-      const res = await onAdd(trimmed, n);
+      const res = await onAdd(trimmed, n, reminders);
       if (res?.error) {
         setError(res.error);
         return;
       }
       setValue("");
       setDifficulty("");
+      setRemind(false);
       setError(null);
     });
   };
@@ -127,6 +142,9 @@ export default function VzletPlanDialog({
             e.preventDefault();
             submit();
           }}
+          className="space-y-2"
+        >
+        <div
           // Na telefonu je vnos besedila v svoji vrstici, pod njim težavnost
           // in gumb; od `sm` naprej vse v eni vrstici.
           className={clsx(
@@ -160,6 +178,30 @@ export default function VzletPlanDialog({
             <IconPlus />
             {pending ? "Dodajam …" : "Dodaj"}
           </Button>
+        </div>
+          {mode === "tomorrow" && (
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={remind}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setRemind(on);
+                  if (!on) return;
+                  setTimes(defaultTimes(forDate));
+                  // Ob kliku (uporabnikova gesta) takoj vprašaj za dovoljenje.
+                  getPushState().then((st) => {
+                    if (st === "izklopljeno") enablePush().catch(() => {});
+                  });
+                }}
+                className="h-4 w-4 accent-blue-600"
+              />
+              Dodaj opomnik
+            </label>
+          )}
+          {mode === "tomorrow" && remind && (
+            <ReminderTimes date={forDate} value={times} onChange={setTimes} />
+          )}
         </form>
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>

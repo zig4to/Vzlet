@@ -14,7 +14,8 @@ so Supabase tabele še vedno prefiksirane `pisi_vzlet_*` in privzeto delijo
 isti Supabase projekt kot sestrski aplikaciji Pisi/Posel (glej SSO spodaj).
 
 Stack: Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 ·
-`@supabase/ssr` · Anthropic SDK (Claude Haiku 4.5 za AI oceno težavnosti).
+`@supabase/ssr` · Anthropic SDK (Claude Haiku 4.5 za AI oceno težavnosti) ·
+web push prek Supabase Edge Function + pg_cron (glej Opomniki).
 
 ## Ukazi
 
@@ -139,6 +140,21 @@ Težavnost uporabnik vnese ročno in neobvezno: polje 1–10 v "Cilji za jutri"
 menijske postavke "Oceni težavnost" (`setVzletTaskDifficultyAction`).
 Manjkajoča ocena (`null`) šteje 0. Za ponovni vklop odkomentiraj import in
 klic v `addVzletTaskAction` (ob napaki vrne `null`, dodajanja ne prekine).
+
+### Opomniki (push na telefon)
+
+Migracija `0013` (izvedena prek MCP 2026-12-13): `pisi_vzlet_push_subscriptions`
+(naprava, RLS lasten) + `pisi_vzlet_reminders` (`task_id` → cascade, `remind_at`
+absolutni čas, izračunan na **klientu** v lokalnem času, `sent_at`). Pošilja
+Supabase Edge Function **`vzlet-reminders`** (koda v `supabase/functions/`,
+deploy prek MCP, `verify_jwt: false`, idempotentna), ki jo **pg_cron** job
+`vzlet-reminders` kliče vsako minuto prek `pg_net`. Opravljenih opravil ne
+opomni. VAPID: javni ključ v `src/lib/push.ts` in v funkciji, zasebni je
+skrivnost `VZLET_VAPID_PRIVATE_KEY` (Supabase → Edge Functions → Secrets).
+UI: "Dodaj opomnik" v `VzletPlanDialog` (jutri, privzeto 6/12/16 + poljubna
+ura, `ReminderTimes`) in v meniju opravila (`VzletReminderDialog`); vklop/test
+v Nastavitvah (`PushSettings`). `supabase/functions/` je izključen iz tsconfig
+in eslint (Deno).
 
 ### Prijava / seja
 

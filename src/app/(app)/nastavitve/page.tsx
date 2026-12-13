@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAuthUser } from "@/lib/supabase/auth";
 import ThemeToggle from "@/components/theme/ThemeToggle";
+import PushSettings from "@/components/pwa/PushSettings";
 
 export default async function NastavitvePage() {
   const supabase = await createClient();
@@ -25,6 +26,8 @@ export default async function NastavitvePage() {
           <ThemeToggle />
         </div>
       </div>
+
+      <PushSettings />
 
       <div className="rounded-lg border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
         <p className="text-sm font-medium text-gray-900 dark:text-gray-100">

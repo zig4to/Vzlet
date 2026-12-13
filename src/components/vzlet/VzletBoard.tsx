@@ -47,6 +47,7 @@ import Crash from "@/components/vzlet/Crash";
 import VzletPlanDialog from "@/components/vzlet/VzletPlanDialog";
 import VzletBacklogDialog from "@/components/vzlet/VzletBacklogDialog";
 import VzletRoutineDialog from "@/components/vzlet/VzletRoutineDialog";
+import VzletReminderDialog from "@/components/vzlet/VzletReminderDialog";
 
 function localDateStr(d: Date): string {
   const y = d.getFullYear();
@@ -92,11 +93,13 @@ function TaskCard({
   onDelete,
   onMoveToBacklog,
   onMoveToTomorrow,
+  onRemind,
 }: {
   task: VzletTask;
   showCheckbox: boolean;
   onToggle?: () => void;
   onRename: () => void;
+  onRemind: () => void;
   onRate: () => void;
   onDelete: () => void;
   onMoveToBacklog: () => void;
@@ -188,6 +191,16 @@ function TaskCard({
             >
               Preimenuj
             </MenuItem>
+            {!task.done && (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  onRemind();
+                }}
+              >
+                Dodaj opomnik
+              </MenuItem>
+            )}
             {!isLater && (
               <MenuItem
                 onClick={() => {
@@ -269,6 +282,7 @@ export default function VzletBoard({
   } | null>(null);
   const [tomorrowOpen, setTomorrowOpen] = useState(true);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [remindTask, setRemindTask] = useState<VzletTask | null>(null);
   const [burst, setBurst] = useState<{ id: number; big: boolean } | null>(null);
   const [crash, setCrash] = useState<number | null>(null);
   const [, startTransition] = useTransition();
@@ -458,6 +472,7 @@ export default function VzletBoard({
             onDelete={() => handleDelete(task.id)}
             onMoveToBacklog={() => handleMoveToBacklog(task.id)}
             onMoveToTomorrow={() => handleMoveToTomorrow(task.id)}
+            onRemind={() => setRemindTask(task)}
           />
         ))}
       </ul>
@@ -489,6 +504,7 @@ export default function VzletBoard({
             onDelete={() => handleDelete(task.id)}
             onMoveToBacklog={() => handleMoveToBacklog(task.id)}
             onMoveToTomorrow={() => handleMoveToTomorrow(task.id)}
+            onRemind={() => setRemindTask(task)}
           />
         ))}
       </ul>
@@ -658,6 +674,7 @@ export default function VzletBoard({
             }
                     onDelete={() => handleDelete(task.id)}
                     onMoveToBacklog={() => handleMoveToBacklog(task.id)}
+                    onRemind={() => setRemindTask(task)}
                   />
                 ))}
               </ul>
@@ -697,9 +714,10 @@ export default function VzletBoard({
         open={dialog === "tomorrow"}
         onClose={() => setDialog(null)}
         mode="tomorrow"
+        forDate={tomorrowStr}
         tasks={tomorrowTasks}
-        onAdd={(title, difficulty) =>
-          addVzletTaskAction(title, tomorrowStr, difficulty)
+        onAdd={(title, difficulty, reminders) =>
+          addVzletTaskAction(title, tomorrowStr, difficulty, reminders)
         }
         onDelete={handleDelete}
       />
@@ -707,6 +725,7 @@ export default function VzletBoard({
         open={dialog === "today"}
         onClose={() => setDialog(null)}
         mode="today"
+        forDate={todayStr}
         tasks={todayTasks}
         onAdd={(title) => addVzletTaskAction(title, todayStr)}
         onDelete={handleDelete}
@@ -737,6 +756,11 @@ export default function VzletBoard({
         onAdd={(title, validUntil) =>
           addRoutineAction(title, validUntil, todayStr)
         }
+      />
+      <VzletReminderDialog
+        task={remindTask}
+        onClose={() => setRemindTask(null)}
+        onSaved={(text) => setToast({ id: ++toastSeq.current, text })}
       />
       <PromptDialog
         open={rename !== null}

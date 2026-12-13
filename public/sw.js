@@ -8,7 +8,7 @@
    - vse ostalo (strani, RSC, ikone) — mreža najprej, predpomnilnik le kot rezerva.
    Ob spremembi te datoteke povečaj VERZIJA. */
 
-const VERZIJA = "v3";
+const VERZIJA = "v4";
 const CACHE = "vzlet-" + VERZIJA;
 
 self.addEventListener("install", () => {
@@ -64,5 +64,40 @@ self.addEventListener("fetch", (e) => {
           .match(req)
           .then((hit) => hit || (req.mode === "navigate" ? caches.match("/") : Response.error()))
       )
+  );
+});
+
+/* ---------- Push (opomniki, Edge Function vzlet-reminders) ---------- */
+self.addEventListener("push", (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { title: "Vzlet", body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(
+    self.registration.showNotification(data.title || "Vzlet", {
+      body: data.body || "",
+      icon: "/icon.svg",
+      badge: "/icon.svg",
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      data: { url: data.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && "focus" in c) {
+          return c.focus().then((w) => (w && "navigate" in w ? w.navigate(target) : w));
+        }
+      }
+      return self.clients.openWindow(target);
+    })
   );
 });

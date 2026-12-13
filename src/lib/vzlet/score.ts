@@ -6,7 +6,7 @@ function dayDiff(a: string, b: string): number {
 }
 
 /** `YYYY-MM-DD` iz lokalnega (ne UTC) datuma. */
-function localDateStr(d: Date): string {
+export function localDateStr(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");

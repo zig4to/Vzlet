@@ -52,7 +52,9 @@ async function nextVzletPosition(
 export async function addVzletTaskAction(
   title: string,
   forDate: string,
-  manualDifficulty: number | null = null
+  manualDifficulty: number | null = null,
+  /** ISO časi opomnikov (izračunani na klientu v lokalnem času). */
+  reminders: string[] = []
 ): Promise<VzletFormState> {
   const clean = title.trim();
   if (!clean) return { error: "Opravilo ne sme biti prazno." };
@@ -78,19 +80,114 @@ export async function addVzletTaskAction(
   // const difficulty = isLater ? null : await rateTaskDifficulty(clean);
   const difficulty = isLater ? null : manualDifficulty;
 
-  const { error } = await supabase
+  const { data: task, error } = await supabase
     .from("pisi_vzlet_tasks")
     .insert({
       title: clean.slice(0, 500),
       for_date: forDate,
       position,
       difficulty,
-    });
+    })
+    .select("id, title")
+    .single();
 
   if (error) return { error: "Napaka pri dodajanju: " + error.message };
 
+  if (reminders.length) {
+    const res = await insertReminders(supabase, task.id, task.title, reminders);
+    if (res.error) return res;
+  }
+
   revalidatePath("/", "layout");
   return {};
+}
+
+async function insertReminders(
+  supabase: Supa,
+  taskId: string,
+  title: string,
+  isoTimes: string[]
+): Promise<VzletFormState> {
+  const now = Date.now();
+  const valid = [...new Set(isoTimes)]
+    .map((s) => new Date(s))
+    .filter((d) => !Number.isNaN(d.getTime()) && d.getTime() > now)
+    .slice(0, 12);
+  if (!valid.length) return { error: "Izbrane ure so že mimo." };
+  const { error } = await supabase.from("pisi_vzlet_reminders").insert(
+    valid.map((d) => ({
+      task_id: taskId,
+      title: title.slice(0, 200),
+      remind_at: d.toISOString(),
+    }))
+  );
+  return error ? { error: "Napaka pri shranjevanju opomnika: " + error.message } : {};
+}
+
+/** Opomniki za obstoječe opravilo (meni "Dodaj opomnik"). */
+export async function addVzletRemindersAction(
+  taskId: string,
+  isoTimes: string[]
+): Promise<VzletFormState> {
+  const supabase = await createClient();
+  const user = await getAuthUser(supabase);
+  if (!user) return { error: "Nisi prijavljen." };
+  const { data: task } = await supabase
+    .from("pisi_vzlet_tasks")
+    .select("id, title")
+    .eq("id", taskId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!task) return { error: "Opravila ni več." };
+  return insertReminders(supabase, task.id, task.title, isoTimes);
+}
+
+/** Prihodnji, še neposlani opomniki opravila (ISO časi). */
+export async function getVzletRemindersAction(taskId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("pisi_vzlet_reminders")
+    .select("remind_at")
+    .eq("task_id", taskId)
+    .is("sent_at", null)
+    .order("remind_at");
+  return (data ?? []).map((r) => r.remind_at);
+}
+
+/** Izbriše vse neposlane opomnike opravila. */
+export async function clearVzletRemindersAction(taskId: string): Promise<VzletFormState> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pisi_vzlet_reminders")
+    .delete()
+    .eq("task_id", taskId)
+    .is("sent_at", null);
+  return error ? { error: error.message } : {};
+}
+
+/** Testno obvestilo: zapadel opomnik brez opravila + takojšen klic pošiljatelja. */
+export async function sendTestPushAction(): Promise<{ ok: boolean; message: string }> {
+  const supabase = await createClient();
+  const user = await getAuthUser(supabase);
+  if (!user) return { ok: false, message: "Nisi prijavljen." };
+  const { error } = await supabase.from("pisi_vzlet_reminders").insert({
+    title: "Obvestila delujejo.",
+    remind_at: new Date().toISOString(),
+  });
+  if (error) return { ok: false, message: error.message };
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/vzlet-reminders`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }
+    );
+    const j = (await res.json()) as { ok?: boolean; sent?: number; error?: string };
+    if (!j.ok) return { ok: false, message: j.error ?? `Napaka ${res.status}` };
+    return j.sent
+      ? { ok: true, message: `Poslano na ${j.sent} napravo/e.` }
+      : { ok: false, message: "Ni naročenih naprav (ali pa je cron obvestilo že poslal)." };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
 }
 
 /** Ročni vnos ali sprememba težavnosti obstoječega opravila. */

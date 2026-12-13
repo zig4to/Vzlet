@@ -184,6 +184,63 @@ export type Database = {
           created_at?: string;
         };
       };
+      pisi_vzlet_push_subscriptions: {
+        Relationships: [];
+        Row: {
+          endpoint: string;
+          user_id: string;
+          p256dh: string;
+          auth: string;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          endpoint: string;
+          user_id?: string;
+          p256dh: string;
+          auth: string;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          endpoint?: string;
+          user_id?: string;
+          p256dh?: string;
+          auth?: string;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+      };
+      pisi_vzlet_reminders: {
+        Relationships: [];
+        Row: {
+          id: string;
+          user_id: string;
+          task_id: string | null;
+          title: string;
+          remind_at: string;
+          sent_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          task_id?: string | null;
+          title: string;
+          remind_at: string;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          task_id?: string | null;
+          title?: string;
+          remind_at?: string;
+          sent_at?: string | null;
+          created_at?: string;
+        };
+      };
       pisi_vzlet_sharing: {
         Relationships: [];
         Row: {
